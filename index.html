@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="is">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stundaskrá</title>
+<style>
+  :root {
+    --bg: #f7f6f2;
+    --surface: #ffffff;
+    --border: #e2ddd6;
+    --text: #1a1814;
+    --muted: #6b6560;
+    --accent: #2d5a8e;
+    --accent-light: #e8f0f9;
+    --ums: #7c6f9f;
+    --ith: #3d8c5e;
+    --isl: #b84c2a;
+    --sta: #2d6b9e;
+    --ens: #7a9e2d;
+    --dan: #9e6b2d;
+    --nasa: #5e2d8c;
+    --slot-h: 52px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  header {
+    background: var(--accent);
+    color: white;
+    padding: 18px 24px 14px;
+    display: flex; align-items: flex-end; gap: 20px; flex-wrap: wrap;
+  }
+  header h1 { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.02em; }
+  header p { font-size: 0.8rem; opacity: 0.75; margin-top: 2px; }
+
+  .version-tabs {
+    display: flex; gap: 6px; padding: 14px 20px 0; background: var(--accent);
+  }
+  .vtab {
+    padding: 7px 18px; border-radius: 8px 8px 0 0; border: none;
+    background: rgba(255,255,255,0.15); color: white; cursor: pointer;
+    font-size: 0.82rem; font-weight: 600; transition: background 0.15s;
+  }
+  .vtab.active { background: var(--bg); color: var(--accent); }
+  .vtab:hover:not(.active) { background: rgba(255,255,255,0.25); }
+
+  .controls {
+    display: flex; gap: 10px; padding: 14px 20px; background: var(--surface);
+    border-bottom: 1px solid var(--border); flex-wrap: wrap; align-items: center;
+  }
+  .controls label { font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-right: 4px; }
+  select, .search-box {
+    padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px;
+    font-size: 0.85rem; background: var(--bg); color: var(--text);
+  }
+  .search-box { width: 180px; }
+  .view-toggle { display: flex; gap: 4px; margin-left: auto; }
+  .vtoggle {
+    padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--bg); color: var(--muted); cursor: pointer; font-size: 0.8rem;
+    transition: all 0.15s;
+  }
+  .vtoggle.active { background: var(--accent); color: white; border-color: var(--accent); }
+
+  .version-note {
+    background: var(--accent-light); border-left: 3px solid var(--accent);
+    padding: 8px 16px; font-size: 0.8rem; color: var(--accent); margin: 0 20px 0;
+  }
+
+  .main { padding: 16px 20px; }
+
+  /* Grid view */
+  .grid-view { overflow-x: auto; }
+  .sched-table {
+    border-collapse: collapse; width: 100%; min-width: 700px;
+    background: var(--surface); border-radius: 10px; overflow: hidden;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+  }
+  .sched-table th {
+    background: var(--accent); color: white; padding: 10px 12px;
+    font-size: 0.78rem; font-weight: 700; text-align: left; white-space: nowrap;
+  }
+  .sched-table th.time-col { width: 110px; background: #1e3f66; }
+  .sched-table td {
+    border: 1px solid var(--border); padding: 0; vertical-align: top;
+    height: var(--slot-h);
+  }
+  .sched-table tr:hover td { background: #fafaf8; }
+  .cell {
+    height: 100%; padding: 5px 8px; display: flex; flex-direction: column;
+    justify-content: center; gap: 2px; cursor: default;
+    transition: filter 0.1s;
+  }
+  .cell:hover { filter: brightness(0.96); }
+  .cell.has-class { border-left: 3px solid; }
+  .cell-subject { font-size: 0.78rem; font-weight: 700; }
+  .cell-meta { font-size: 0.7rem; color: var(--muted); }
+  .cell-room { font-size: 0.68rem; color: var(--muted); font-style: italic; }
+  .time-cell { padding: 6px 10px; background: #f0eeea; }
+  .time-slot { font-size: 0.75rem; font-weight: 700; color: var(--accent); }
+  .time-label { font-size: 0.65rem; color: var(--muted); }
+
+  /* Teacher view */
+  .teacher-view { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+  .teacher-card {
+    background: var(--surface); border-radius: 10px; overflow: hidden;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.07); border: 1px solid var(--border);
+  }
+  .teacher-card-header {
+    background: var(--accent); color: white; padding: 10px 14px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .teacher-name { font-size: 1rem; font-weight: 700; }
+  .teacher-load { font-size: 0.78rem; opacity: 0.8; }
+  .teacher-schedule { padding: 10px 14px; }
+  .teacher-day { margin-bottom: 8px; }
+  .teacher-day-name { font-size: 0.72rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
+  .teacher-slot {
+    display: flex; gap: 8px; align-items: center; padding: 3px 0;
+    border-bottom: 1px solid var(--border); font-size: 0.75rem;
+  }
+  .teacher-slot:last-child { border-bottom: none; }
+  .ts-time { color: var(--muted); min-width: 90px; font-size: 0.7rem; }
+  .ts-info { flex: 1; }
+  .ts-subject { font-weight: 600; }
+  .ts-group { color: var(--muted); }
+
+  /* Room view */
+  .room-view { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+  .room-card {
+    background: var(--surface); border-radius: 10px; overflow: hidden;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.07); border: 1px solid var(--border);
+  }
+  .room-card-header {
+    padding: 10px 14px; background: #2c4a6e; color: white;
+    font-size: 0.95rem; font-weight: 700;
+  }
+  .room-schedule { padding: 8px 12px; }
+  .room-day { margin-bottom: 6px; }
+  .room-day-name { font-size: 0.68rem; font-weight: 700; color: var(--muted); text-transform: uppercase; margin-bottom: 3px; }
+  .room-slot { font-size: 0.72rem; padding: 2px 0; display: flex; gap: 6px; border-bottom: 1px solid var(--border); }
+  .room-slot:last-child { border-bottom: none; }
+  .rs-time { color: var(--muted); min-width: 80px; }
+
+  /* Load bar */
+  .load-bar { display: flex; gap: 12px; padding: 10px 20px; flex-wrap: wrap; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .load-item { display: flex; align-items: center; gap: 6px; font-size: 0.75rem; }
+  .load-name { font-weight: 700; min-width: 32px; }
+  .load-track { width: 80px; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+  .load-fill { height: 100%; border-radius: 4px; background: var(--accent); transition: width 0.3s; }
+  .load-fill.over { background: #c0392b; }
+  .load-num { color: var(--muted); }
+
+  /* Subject color coding */
+  .s-Umsjón    { border-color: var(--ums); background: #f5f3fc; }
+  .s-Íþróttir  { border-color: var(--ith); background: #f0f9f4; }
+  .s-Íslenska  { border-color: var(--isl); background: #fdf3f0; }
+  .s-Stærðfræði { border-color: var(--sta); background: #f0f4fd; }
+  .s-Enska     { border-color: var(--ens); background: #f5f9ed; }
+  .s-Danska    { border-color: var(--dan); background: #fdf6f0; }
+  .s-NASA      { border-color: var(--nasa); background: #f5f0fd; }
+  .st-Umsjón   { color: var(--ums); }
+  .st-Íþróttir { color: var(--ith); }
+  .st-Íslenska { color: var(--isl); }
+  .st-Stærðfræði { color: var(--sta); }
+  .st-Enska    { color: var(--ens); }
+  .st-Danska   { color: var(--dan); }
+  .st-NASA     { color: var(--nasa); }
+
+  .legend { display: flex; gap: 10px; flex-wrap: wrap; padding: 8px 20px; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .leg-item { display: flex; align-items: center; gap: 5px; font-size: 0.72rem; }
+  .leg-dot { width: 10px; height: 10px; border-radius: 2px; }
+
+  @media (max-width: 600px) {
+    header { padding: 14px 14px 10px; }
+    .controls, .main { padding: 10px 12px; }
+    .version-tabs { padding: 10px 12px 0; }
+    .version-note { margin: 0 12px; }
+    .load-bar { padding: 8px 12px; }
+    .legend { padding: 6px 12px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Stundaskrá</h1>
+    <p>9 hópar · 10 rými · 3 útgáfur</p>
+  </div>
+</header>
+
+<div class="version-tabs" id="versionTabs"></div>
+
+<div class="version-note" id="versionNote"></div>
+
+<div class="load-bar" id="loadBar"></div>
+
+<div class="legend">
+  <div class="leg-item"><div class="leg-dot" style="background:var(--ums)"></div>Umsjón</div>
+  <div class="leg-item"><div class="leg-dot" style="background:var(--ith)"></div>Íþróttir</div>
+  <div class="leg-item"><div class="leg-dot" style="background:var(--isl)"></div>Íslenska</div>
+  <div class="leg-item"><div class="leg-dot" style="background:var(--sta)"></div>Stærðfræði</div>
+  <div class="leg-item"><div class="leg-dot" style="background:var(--ens)"></div>Enska</div>
+  <div class="leg-item"><div class="leg-dot" style="background:var(--dan)"></div>Danska</div>
+  <div class="leg-item"><div class="leg-dot" style="background:var(--nasa)"></div>NASA</div>
+</div>
+
+<div class="controls">
+  <div>
+    <label>Skoða:</label>
+    <select id="viewSelect">
+      <option value="group">Eftir hóp</option>
+      <option value="teacher">Eftir kennara</option>
+      <option value="room">Eftir rými</option>
+    </select>
+  </div>
+  <div id="filterDiv">
+    <label id="filterLabel">Hópur:</label>
+    <select id="filterSelect"></select>
+  </div>
+  <input class="search-box" type="text" id="searchBox" placeholder="Leita að grein / kennara...">
+</div>
+
+<div class="main" id="mainContent"></div>
+
+<script>
+</script>
+<script>window._sData = {"v1": {"version": "Útgáfa 1: ÞA og FS fara yfir", "note": "ÞA og FS kenna alla íslensku (17t). IK kennir dönsku (18t), KL tekur 2t.", "schedule": {"8.1": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Sandvík", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Sandvík", "kennari": ""}, "11:25-12:25": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}, "13:00-14:00": {"grein": "Enska", "rými": "Melar", "kennari": "AG"}}, "Þriðjudagur": {"9:10-10:10": {"grein": "NASA", "rými": "Sandvík", "kennari": "RP"}, "10:25-11:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "11:25-12:25": {"grein": "Danska", "rými": "Stilla", "kennari": "IK"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "RO"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "Danska", "rými": "Sandvík", "kennari": "IK"}, "10:25-11:25": {"grein": "Íslenska", "rými": "Mýri", "kennari": "FS"}, "11:25-12:25": {"grein": "NASA", "rými": "Móar", "kennari": "KL"}, "13:00-14:00": {"grein": "Enska", "rými": "Vogur", "kennari": "AG"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "Íslenska", "rými": "Varða", "kennari": "ÞA"}, "10:25-11:25": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "RO"}, "11:25-12:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "13:00-14:00": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "KL"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Hátún", "kennari": ""}, "10:25-11:25": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "RP"}, "11:25-12:25": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "JK"}}}, "8.2": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Hátún", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Hátún", "kennari": ""}, "11:25-12:25": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}, "13:00-14:00": {"grein": "Danska", "rými": "Mýri", "kennari": "IK"}}, "Þriðjudagur": {"9:10-10:10": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "HH"}, "10:25-11:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "11:25-12:25": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}, "13:00-14:00": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "KL"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "RO"}, "10:25-11:25": {"grein": "Íslenska", "rými": "Varða", "kennari": "ÞA"}, "11:25-12:25": {"grein": "Enska", "rými": "Vogur", "kennari": "AG"}, "13:00-14:00": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "RP"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "NASA", "rými": "Sandvík", "kennari": "RP"}, "10:25-11:25": {"grein": "Íslenska", "rými": "Mýri", "kennari": "FS"}, "11:25-12:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "HH"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Varða", "kennari": ""}, "10:25-11:25": {"grein": "Danska", "rými": "Melar", "kennari": "IK"}, "11:25-12:25": {"grein": "Enska", "rými": "Vogur", "kennari": "AG"}, "13:00-14:00": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "KL"}}}, "8.3": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Vogur", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Varða", "kennari": ""}, "11:25-12:25": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "RP"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Varða", "kennari": "ÞA"}}, "Þriðjudagur": {"9:10-10:10": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}, "10:25-11:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "11:25-12:25": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "RP"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "Enska", "rými": "Vogur", "kennari": "AG"}, "10:25-11:25": {"grein": "Danska", "rými": "Móar", "kennari": "IK"}, "11:25-12:25": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "JK"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "HH"}, "10:25-11:25": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "KL"}, "11:25-12:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "13:00-14:00": {"grein": "Danska", "rými": "Sandvík", "kennari": "IK"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Sandvík", "kennari": ""}, "10:25-11:25": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}, "11:25-12:25": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "RP"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "RO"}}}, "9.1": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Móar", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Móar", "kennari": ""}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "RO"}, "13:00-14:00": {"grein": "NASA", "rými": "Sandvík", "kennari": "RP"}}, "Þriðjudagur": {"9:10-10:10": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "RO"}, "10:25-11:25": {"grein": "Íslenska", "rými": "Varða", "kennari": "ÞA"}, "11:25-12:25": {"grein": "Enska", "rými": "Melar", "kennari": "AG"}, "13:00-14:00": {"grein": "NASA", "rými": "Sandvík", "kennari": "RP"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "RP"}, "10:25-11:25": {"grein": "Enska", "rými": "Vogur", "kennari": "AG"}, "11:25-12:25": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "RO"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "Danska", "rými": "Melar", "kennari": "IK"}, "10:25-11:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "11:25-12:25": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Mýri", "kennari": "FS"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Móar", "kennari": ""}, "10:25-11:25": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "HH"}, "11:25-12:25": {"grein": "NASA", "rými": "Sandvík", "kennari": "KL"}, "13:00-14:00": {"grein": "Danska", "rými": "Melar", "kennari": "IK"}}}, "9.2": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Melar", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Melar", "kennari": ""}, "11:25-12:25": {"grein": "NASA", "rými": "Sandvík", "kennari": "KL"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "HH"}}, "Þriðjudagur": {"9:10-10:10": {"grein": "Danska", "rými": "Vogur", "kennari": "IK"}, "10:25-11:25": {"grein": "Íslenska", "rými": "Mýri", "kennari": "FS"}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "RO"}, "13:00-14:00": {"grein": "Enska", "rými": "Melar", "kennari": "AG"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "JK"}, "10:25-11:25": {"grein": "NASA", "rými": "Sandvík", "kennari": "RP"}, "11:25-12:25": {"grein": "Danska", "rými": "Sandvík", "kennari": "IK"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "Íslenska", "rými": "Mýri", "kennari": "FS"}, "10:25-11:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "11:25-12:25": {"grein": "NASA", "rými": "Sandvík", "kennari": "KL"}, "13:00-14:00": {"grein": "Enska", "rými": "Vogur", "kennari": "AG"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Melar", "kennari": ""}, "10:25-11:25": {"grein": "Enska", "rými": "Vogur", "kennari": "ÁTG"}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "RO"}, "13:00-14:00": {"grein": "NASA", "rými": "Sandvík", "kennari": "AG"}}}, "9.3": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Mýri", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Mýri", "kennari": ""}, "11:25-12:25": {"grein": "NASA", "rými": "Móar", "kennari": "AG"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Móar", "kennari": "RO"}}, "Þriðjudagur": {"9:10-10:10": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}, "10:25-11:25": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "AG"}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Móar", "kennari": "HH"}, "13:00-14:00": {"grein": "Enska", "rými": "Vogur", "kennari": "ÁTG"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "NASA", "rými": "Móar", "kennari": "KL"}, "10:25-11:25": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "JK"}, "11:25-12:25": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}, "13:00-14:00": {"grein": "Danska", "rými": "Sandvík", "kennari": "IK"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "NASA", "rými": "Móar", "kennari": "AG"}, "10:25-11:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "11:25-12:25": {"grein": "Danska", "rými": "Hátún", "kennari": "IK"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Varða", "kennari": "ÞA"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Mýri", "kennari": ""}, "10:25-11:25": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "RO"}, "11:25-12:25": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}}}, "10.1": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Hádegismóar", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Stilla", "kennari": ""}, "11:25-12:25": {"grein": "Danska", "rými": "Melar", "kennari": "IK"}, "13:00-14:00": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}}, "Þriðjudagur": {"9:10-10:10": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}, "10:25-11:25": {"grein": "NASA", "rými": "Sandvík", "kennari": "KL"}, "11:25-12:25": {"grein": "Enska", "rými": "Vogur", "kennari": "ÁTG"}, "13:00-14:00": {"grein": "Danska", "rými": "Móar", "kennari": "IK"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}, "10:25-11:25": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "RO"}, "11:25-12:25": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "RP"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "10:25-11:25": {"grein": "NASA", "rými": "Móar", "kennari": "RP"}, "11:25-12:25": {"grein": "Íslenska", "rými": "Mýri", "kennari": "FS"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Móar", "kennari": "JK"}, "14:00-15:00": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Vogur", "kennari": ""}, "10:25-11:25": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Móar", "kennari": "JK"}, "13:00-14:00": {"grein": "NASA", "rými": "Móar", "kennari": "RP"}}}, "10.2": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Stilla", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Vogur", "kennari": ""}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "HH"}, "13:00-14:00": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}}, "Þriðjudagur": {"9:10-10:10": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "KL"}, "10:25-11:25": {"grein": "Enska", "rými": "Vogur", "kennari": "ÁTG"}, "11:25-12:25": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "HH"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "Íslenska", "rými": "Mýri", "kennari": "FS"}, "10:25-11:25": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "RO"}, "13:00-14:00": {"grein": "NASA", "rými": "Móar", "kennari": "KL"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "10:25-11:25": {"grein": "Íslenska", "rými": "Varða", "kennari": "ÞA"}, "11:25-12:25": {"grein": "NASA", "rými": "Móar", "kennari": "AG"}, "13:00-14:00": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}, "14:00-15:00": {"grein": "Danska", "rými": "Móar", "kennari": "IK"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Stilla", "kennari": ""}, "10:25-11:25": {"grein": "NASA", "rými": "Móar", "kennari": "KL"}, "11:25-12:25": {"grein": "Danska", "rými": "Hátún", "kennari": "IK"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}}}, "10.3": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Varða", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Hádegismóar", "kennari": ""}, "11:25-12:25": {"grein": "Enska", "rými": "Vogur", "kennari": "ÁTG"}, "13:00-14:00": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}}, "Þriðjudagur": {"9:10-10:10": {"grein": "Stærðfræði", "rými": "Móar", "kennari": "JK"}, "10:25-11:25": {"grein": "Danska", "rými": "Hátún", "kennari": "IK"}, "11:25-12:25": {"grein": "NASA", "rými": "Sandvík", "kennari": "KL"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "Íslenska", "rými": "Varða", "kennari": "ÞA"}, "10:25-11:25": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "KL"}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "JK"}, "13:00-14:00": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "10:25-11:25": {"grein": "Danska", "rými": "Vogur", "kennari": "IK"}, "11:25-12:25": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "RP"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "RO"}, "14:00-15:00": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Hádegismóar", "kennari": ""}, "10:25-11:25": {"grein": "NASA", "rými": "Sandvík", "kennari": "AG"}, "11:25-12:25": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}, "13:00-14:00": {"grein": "Enska", "rými": "Vogur", "kennari": "ÁTG"}}}}, "teacher_load": {"ÞA": 17, "FS": 16, "IK": 18, "HH": 8, "RO": 14, "JK": 8, "ÁTG": 15, "AG": 15, "KL": 15, "RP": 15}}, "v2": {"version": "Útgáfa 2: HH eða JK kenna íslensku", "note": "HH eða JK kenna íslensku til viðbótar við stærðfræði (18t). IK 18t dönsku.", "schedule": {"8.1": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Hádegismóar", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Stilla", "kennari": ""}, "11:25-12:25": {"grein": "NASA", "rými": "Móar", "kennari": "AG"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}}, "Þriðjudagur": {"9:10-10:10": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "HH"}, "10:25-11:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "11:25-12:25": {"grein": "NASA", "rými": "Sandvík", "kennari": "RP"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "NASA", "rými": "Sandvík", "kennari": "RP"}, "10:25-11:25": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "JK"}, "13:00-14:00": {"grein": "Enska", "rými": "Vogur", "kennari": "AG"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "Danska", "rými": "Mýri", "kennari": "IK"}, "10:25-11:25": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}, "11:25-12:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "JK"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Varða", "kennari": ""}, "10:25-11:25": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "RP"}, "11:25-12:25": {"grein": "Danska", "rými": "Melar", "kennari": "IK"}, "13:00-14:00": {"grein": "Enska", "rými": "Vogur", "kennari": "AG"}}}, "8.2": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Stilla", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Varða", "kennari": ""}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "HH"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}}, "Þriðjudagur": {"9:10-10:10": {"grein": "NASA", "rými": "Sandvík", "kennari": "RP"}, "10:25-11:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "11:25-12:25": {"grein": "Danska", "rými": "Stilla", "kennari": "IK"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "KL"}, "10:25-11:25": {"grein": "Enska", "rými": "Vogur", "kennari": "AG"}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "RO"}, "13:00-14:00": {"grein": "Danska", "rými": "Stilla", "kennari": "IK"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "HH"}, "10:25-11:25": {"grein": "Íslenska", "rými": "Mýri", "kennari": "JK"}, "11:25-12:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "13:00-14:00": {"grein": "NASA", "rými": "Sandvík", "kennari": "RP"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Stilla", "kennari": ""}, "10:25-11:25": {"grein": "Íslenska", "rými": "Varða", "kennari": "ÞA"}, "11:25-12:25": {"grein": "Enska", "rými": "Vogur", "kennari": "ÁTG"}, "13:00-14:00": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "RP"}}}, "8.3": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Vogur", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Vogur", "kennari": ""}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "RO"}, "13:00-14:00": {"grein": "NASA", "rými": "Sandvík", "kennari": "RP"}}, "Þriðjudagur": {"9:10-10:10": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}, "10:25-11:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "11:25-12:25": {"grein": "Enska", "rými": "Vogur", "kennari": "AG"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "RO"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "JK"}, "10:25-11:25": {"grein": "NASA", "rými": "Sandvík", "kennari": "RP"}, "11:25-12:25": {"grein": "Danska", "rými": "Vogur", "kennari": "IK"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Mýri", "kennari": "FS"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "Íslenska", "rými": "Varða", "kennari": "ÞA"}, "10:25-11:25": {"grein": "Enska", "rými": "Vogur", "kennari": "AG"}, "11:25-12:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "13:00-14:00": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "KL"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Vogur", "kennari": ""}, "10:25-11:25": {"grein": "NASA", "rými": "Sandvík", "kennari": "KL"}, "11:25-12:25": {"grein": "Íslenska", "rými": "Varða", "kennari": "HH"}, "13:00-14:00": {"grein": "Danska", "rými": "Móar", "kennari": "IK"}}}, "9.1": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Sandvík", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Sandvík", "kennari": ""}, "11:25-12:25": {"grein": "NASA", "rými": "Sandvík", "kennari": "RP"}, "13:00-14:00": {"grein": "Danska", "rými": "Melar", "kennari": "IK"}}, "Þriðjudagur": {"9:10-10:10": {"grein": "Enska", "rými": "Vogur", "kennari": "AG"}, "10:25-11:25": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "HH"}, "11:25-12:25": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}, "13:00-14:00": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "AG"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "Danska", "rými": "Hátún", "kennari": "IK"}, "10:25-11:25": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "KL"}, "11:25-12:25": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "JK"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "Enska", "rými": "Vogur", "kennari": "AG"}, "10:25-11:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "11:25-12:25": {"grein": "Íslenska", "rými": "Varða", "kennari": "ÞA"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "HH"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Sandvík", "kennari": ""}, "10:25-11:25": {"grein": "Enska", "rými": "Vogur", "kennari": "ÁTG"}, "11:25-12:25": {"grein": "NASA", "rými": "Sandvík", "kennari": "RP"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "RO"}}}, "9.2": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Varða", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Hátún", "kennari": ""}, "11:25-12:25": {"grein": "Enska", "rými": "Vogur", "kennari": "ÁTG"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "HH"}}, "Þriðjudagur": {"9:10-10:10": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "KL"}, "10:25-11:25": {"grein": "Íslenska", "rými": "Varða", "kennari": "JK"}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "RO"}, "13:00-14:00": {"grein": "Danska", "rými": "Vogur", "kennari": "IK"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "Enska", "rými": "Vogur", "kennari": "AG"}, "10:25-11:25": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "JK"}, "11:25-12:25": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "KL"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Varða", "kennari": "ÞA"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "NASA", "rými": "Sandvík", "kennari": "RP"}, "10:25-11:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "11:25-12:25": {"grein": "Danska", "rými": "Móar", "kennari": "IK"}, "13:00-14:00": {"grein": "Enska", "rými": "Vogur", "kennari": "AG"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Hátún", "kennari": ""}, "10:25-11:25": {"grein": "Íslenska", "rými": "Mýri", "kennari": "FS"}, "11:25-12:25": {"grein": "NASA", "rými": "Móar", "kennari": "KL"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "HH"}}}, "9.3": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Hátún", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Móar", "kennari": ""}, "11:25-12:25": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}, "13:00-14:00": {"grein": "NASA", "rými": "Móar", "kennari": "KL"}}, "Þriðjudagur": {"9:10-10:10": {"grein": "Danska", "rými": "Hátún", "kennari": "IK"}, "10:25-11:25": {"grein": "NASA", "rými": "Sandvík", "kennari": "KL"}, "11:25-12:25": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "JK"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "Stærðfræði", "rými": "Móar", "kennari": "RO"}, "10:25-11:25": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}, "11:25-12:25": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}, "13:00-14:00": {"grein": "NASA", "rými": "Sandvík", "kennari": "RP"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "Stærðfræði", "rými": "Móar", "kennari": "JK"}, "10:25-11:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "11:25-12:25": {"grein": "Íslenska", "rými": "Mýri", "kennari": "FS"}, "13:00-14:00": {"grein": "Danska", "rými": "Mýri", "kennari": "IK"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Móar", "kennari": ""}, "10:25-11:25": {"grein": "NASA", "rými": "Móar", "kennari": "AG"}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "JK"}, "13:00-14:00": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}}}, "10.1": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Móar", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Melar", "kennari": ""}, "11:25-12:25": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}, "13:00-14:00": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}}, "Þriðjudagur": {"9:10-10:10": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}, "10:25-11:25": {"grein": "Danska", "rými": "Vogur", "kennari": "IK"}, "11:25-12:25": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}, "13:00-14:00": {"grein": "NASA", "rými": "Sandvík", "kennari": "KL"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}, "10:25-11:25": {"grein": "Stærðfræði", "rými": "Móar", "kennari": "RO"}, "11:25-12:25": {"grein": "NASA", "rými": "Sandvík", "kennari": "AG"}, "13:00-14:00": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "10:25-11:25": {"grein": "NASA", "rými": "Móar", "kennari": "RP"}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "HH"}, "13:00-14:00": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}, "14:00-15:00": {"grein": "Danska", "rými": "Melar", "kennari": "IK"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Melar", "kennari": ""}, "10:25-11:25": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "JK"}, "11:25-12:25": {"grein": "Íslenska", "rými": "Mýri", "kennari": "FS"}, "13:00-14:00": {"grein": "NASA", "rými": "Sandvík", "kennari": "KL"}}}, "10.2": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Melar", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Mýri", "kennari": ""}, "11:25-12:25": {"grein": "Danska", "rými": "Melar", "kennari": "IK"}, "13:00-14:00": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}}, "Þriðjudagur": {"9:10-10:10": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}, "10:25-11:25": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Móar", "kennari": "JK"}, "13:00-14:00": {"grein": "NASA", "rými": "Móar", "kennari": "RP"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}, "10:25-11:25": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}, "11:25-12:25": {"grein": "NASA", "rými": "Móar", "kennari": "RP"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Móar", "kennari": "RO"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "10:25-11:25": {"grein": "Danska", "rými": "Hátún", "kennari": "IK"}, "11:25-12:25": {"grein": "Enska", "rými": "Vogur", "kennari": "ÁTG"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}, "14:00-15:00": {"grein": "NASA", "rými": "Móar", "kennari": "AG"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Mýri", "kennari": ""}, "10:25-11:25": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "RO"}, "11:25-12:25": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "AG"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Varða", "kennari": "ÞA"}}}, "10.3": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Mýri", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Hádegismóar", "kennari": ""}, "11:25-12:25": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "KL"}, "13:00-14:00": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}}, "Þriðjudagur": {"9:10-10:10": {"grein": "Stærðfræði", "rými": "Móar", "kennari": "JK"}, "10:25-11:25": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}, "11:25-12:25": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "KL"}, "13:00-14:00": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}, "10:25-11:25": {"grein": "Danska", "rými": "Stilla", "kennari": "IK"}, "11:25-12:25": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}, "13:00-14:00": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "KL"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "10:25-11:25": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}, "11:25-12:25": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "KL"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Móar", "kennari": "RO"}, "14:00-15:00": {"grein": "Íslenska", "rými": "Mýri", "kennari": "FS"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Hádegismóar", "kennari": ""}, "10:25-11:25": {"grein": "Danska", "rými": "Melar", "kennari": "IK"}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "RO"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Mýri", "kennari": "JK"}}}}, "teacher_load": {"ÞA": 14, "FS": 15, "IK": 18, "HH": 9, "RO": 11, "JK": 14, "ÁTG": 15, "AG": 15, "KL": 15, "RP": 15}}, "v3": {"version": "Útgáfa 3: KL eða RP kenna íslensku", "note": "KL eða RP kenna íslensku til viðbótar við NASA (18t). IK 18t dönsku.", "schedule": {"8.1": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Vogur", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Sandvík", "kennari": ""}, "11:25-12:25": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Móar", "kennari": "HH"}}, "Þriðjudagur": {"9:10-10:10": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "RP"}, "10:25-11:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "11:25-12:25": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}, "13:00-14:00": {"grein": "Danska", "rými": "Vogur", "kennari": "IK"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "Íslenska", "rými": "Varða", "kennari": "ÞA"}, "10:25-11:25": {"grein": "Stærðfræði", "rými": "Móar", "kennari": "JK"}, "11:25-12:25": {"grein": "NASA", "rými": "Sandvík", "kennari": "KL"}, "13:00-14:00": {"grein": "Danska", "rými": "Móar", "kennari": "IK"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "Enska", "rými": "Melar", "kennari": "AG"}, "10:25-11:25": {"grein": "NASA", "rými": "Móar", "kennari": "KL"}, "11:25-12:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "13:00-14:00": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Hátún", "kennari": ""}, "10:25-11:25": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Móar", "kennari": "HH"}, "13:00-14:00": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "AG"}}}, "8.2": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Hátún", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Hátún", "kennari": ""}, "11:25-12:25": {"grein": "Enska", "rými": "Melar", "kennari": "AG"}, "13:00-14:00": {"grein": "NASA", "rými": "Sandvík", "kennari": "KL"}}, "Þriðjudagur": {"9:10-10:10": {"grein": "Íslenska", "rými": "Mýri", "kennari": "FS"}, "10:25-11:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "11:25-12:25": {"grein": "Danska", "rými": "Vogur", "kennari": "IK"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "RO"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "Danska", "rými": "Melar", "kennari": "IK"}, "10:25-11:25": {"grein": "Íslenska", "rými": "Varða", "kennari": "ÞA"}, "11:25-12:25": {"grein": "Enska", "rými": "Melar", "kennari": "AG"}, "13:00-14:00": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "KL"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "Íslenska", "rými": "Varða", "kennari": "ÞA"}, "10:25-11:25": {"grein": "NASA", "rými": "Sandvík", "kennari": "AG"}, "11:25-12:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "HH"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Móar", "kennari": ""}, "10:25-11:25": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "RO"}, "11:25-12:25": {"grein": "NASA", "rými": "Sandvík", "kennari": "KL"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}}}, "8.3": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Móar", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Móar", "kennari": ""}, "11:25-12:25": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "KL"}, "13:00-14:00": {"grein": "Danska", "rými": "Vogur", "kennari": "IK"}}, "Þriðjudagur": {"9:10-10:10": {"grein": "Íslenska", "rými": "Varða", "kennari": "ÞA"}, "10:25-11:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "11:25-12:25": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "AG"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "HH"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "Enska", "rými": "Vogur", "kennari": "ÁTG"}, "10:25-11:25": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "RO"}, "11:25-12:25": {"grein": "NASA", "rými": "Móar", "kennari": "RP"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "Danska", "rými": "Hádegismóar", "kennari": "IK"}, "10:25-11:25": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}, "11:25-12:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "13:00-14:00": {"grein": "NASA", "rými": "Móar", "kennari": "RP"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Sandvík", "kennari": ""}, "10:25-11:25": {"grein": "Enska", "rými": "Melar", "kennari": "AG"}, "11:25-12:25": {"grein": "Íslenska", "rými": "Mýri", "kennari": "FS"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "JK"}}}, "9.1": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Varða", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Varða", "kennari": ""}, "11:25-12:25": {"grein": "NASA", "rými": "Sandvík", "kennari": "RP"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Mýri", "kennari": "FS"}}, "Þriðjudagur": {"9:10-10:10": {"grein": "NASA", "rými": "Sandvík", "kennari": "AG"}, "10:25-11:25": {"grein": "Danska", "rými": "Sandvík", "kennari": "IK"}, "11:25-12:25": {"grein": "Íslenska", "rými": "Mýri", "kennari": "FS"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Móar", "kennari": "JK"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "RP"}, "10:25-11:25": {"grein": "Enska", "rými": "Vogur", "kennari": "AG"}, "11:25-12:25": {"grein": "Danska", "rými": "Hádegismóar", "kennari": "IK"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "JK"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "RO"}, "10:25-11:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "11:25-12:25": {"grein": "Enska", "rými": "Melar", "kennari": "AG"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Vogur", "kennari": ""}, "10:25-11:25": {"grein": "NASA", "rými": "Sandvík", "kennari": "RP"}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "JK"}, "13:00-14:00": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}}}, "9.2": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Melar", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Melar", "kennari": ""}, "11:25-12:25": {"grein": "Enska", "rými": "Vogur", "kennari": "ÁTG"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Varða", "kennari": "ÞA"}}, "Þriðjudagur": {"9:10-10:10": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "JK"}, "10:25-11:25": {"grein": "Íslenska", "rými": "Varða", "kennari": "RP"}, "11:25-12:25": {"grein": "NASA", "rými": "Sandvík", "kennari": "KL"}, "13:00-14:00": {"grein": "Enska", "rými": "Melar", "kennari": "AG"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "JK"}, "10:25-11:25": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "KL"}, "11:25-12:25": {"grein": "Íslenska", "rými": "Mýri", "kennari": "FS"}, "13:00-14:00": {"grein": "Enska", "rými": "Melar", "kennari": "AG"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "Danska", "rými": "Sandvík", "kennari": "KL"}, "10:25-11:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "11:25-12:25": {"grein": "NASA", "rými": "Móar", "kennari": "KL"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "JK"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Melar", "kennari": ""}, "10:25-11:25": {"grein": "Danska", "rými": "Stilla", "kennari": "IK"}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "RO"}, "13:00-14:00": {"grein": "NASA", "rými": "Móar", "kennari": "KL"}}}, "9.3": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Mýri", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Mýri", "kennari": ""}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "JK"}, "13:00-14:00": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "RP"}}, "Þriðjudagur": {"9:10-10:10": {"grein": "Danska", "rými": "Vogur", "kennari": "IK"}, "10:25-11:25": {"grein": "Enska", "rými": "Vogur", "kennari": "AG"}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "JK"}, "13:00-14:00": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "KL"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "NASA", "rými": "Sandvík", "kennari": "AG"}, "10:25-11:25": {"grein": "Danska", "rými": "Stilla", "kennari": "IK"}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "RO"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "Íslenska", "rými": "Mýri", "kennari": "RP"}, "10:25-11:25": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "11:25-12:25": {"grein": "Enska", "rými": "Vogur", "kennari": "ÁTG"}, "13:00-14:00": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "AG"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Mýri", "kennari": ""}, "10:25-11:25": {"grein": "Stærðfræði", "rými": "Móar", "kennari": "JK"}, "11:25-12:25": {"grein": "Enska", "rými": "Vogur", "kennari": "ÁTG"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}}}, "10.1": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Hádegismóar", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Stilla", "kennari": ""}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "RO"}, "13:00-14:00": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}}, "Þriðjudagur": {"9:10-10:10": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "RO"}, "10:25-11:25": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}, "11:25-12:25": {"grein": "Íslenska", "rými": "Varða", "kennari": "ÞA"}, "13:00-14:00": {"grein": "NASA", "rými": "Sandvík", "kennari": "RP"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "NASA", "rými": "Móar", "kennari": "KL"}, "10:25-11:25": {"grein": "Íslenska", "rými": "Mýri", "kennari": "FS"}, "11:25-12:25": {"grein": "Enska", "rými": "Vogur", "kennari": "ÁTG"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "RO"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "10:25-11:25": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}, "11:25-12:25": {"grein": "NASA", "rými": "Sandvík", "kennari": "RP"}, "13:00-14:00": {"grein": "Danska", "rými": "Vogur", "kennari": "IK"}, "14:00-15:00": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Varða", "kennari": ""}, "10:25-11:25": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "KL"}, "11:25-12:25": {"grein": "Íslenska", "rými": "Varða", "kennari": "ÞA"}, "13:00-14:00": {"grein": "Danska", "rými": "Vogur", "kennari": "IK"}}}, "10.2": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Sandvík", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Vogur", "kennari": ""}, "11:25-12:25": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}, "13:00-14:00": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}}, "Þriðjudagur": {"9:10-10:10": {"grein": "Danska", "rými": "Móar", "kennari": "KL"}, "10:25-11:25": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "RO"}, "11:25-12:25": {"grein": "NASA", "rými": "Móar", "kennari": "RP"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Varða", "kennari": "FS"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "Íslenska", "rými": "Mýri", "kennari": "FS"}, "10:25-11:25": {"grein": "NASA", "rými": "Sandvík", "kennari": "RP"}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "JK"}, "13:00-14:00": {"grein": "Enska", "rými": "Vogur", "kennari": "ÁTG"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "10:25-11:25": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "RP"}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Hátún", "kennari": "JK"}, "13:00-14:00": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}, "14:00-15:00": {"grein": "Íslenska", "rými": "Mýri", "kennari": "KL"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Stilla", "kennari": ""}, "10:25-11:25": {"grein": "Enska", "rými": "Vogur", "kennari": "ÁTG"}, "11:25-12:25": {"grein": "Danska", "rými": "Melar", "kennari": "IK"}, "13:00-14:00": {"grein": "NASA", "rými": "Sandvík", "kennari": "RP"}}}, "10.3": {"Mánudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Stilla", "kennari": ""}, "10:25-11:25": {"grein": "Umsjón", "rými": "Hádegismóar", "kennari": ""}, "11:25-12:25": {"grein": "Danska", "rými": "Móar", "kennari": "IK"}, "13:00-14:00": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}}, "Þriðjudagur": {"9:10-10:10": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}, "10:25-11:25": {"grein": "NASA", "rými": "Móar", "kennari": "KL"}, "11:25-12:25": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "HH"}, "13:00-14:00": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}}, "Miðvikudagur": {"9:10-10:10": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "RO"}, "10:25-11:25": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}, "11:25-12:25": {"grein": "Íslenska", "rými": "Varða", "kennari": "ÞA"}, "13:00-14:00": {"grein": "NASA", "rými": "Sandvík", "kennari": "RP"}}, "Fimmtudagur": {"9:10-10:10": {"grein": "Íþróttir", "rými": "Íþróttasal", "kennari": ""}, "10:25-11:25": {"grein": "Danska", "rými": "Mýri", "kennari": "IK"}, "11:25-12:25": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}, "13:00-14:00": {"grein": "NASA", "rými": "Sandvík", "kennari": "KL"}, "14:00-15:00": {"grein": "Enska", "rými": "Melar", "kennari": "ÁTG"}}, "Föstudagur": {"9:10-10:10": {"grein": "Umsjón", "rými": "Hádegismóar", "kennari": ""}, "10:25-11:25": {"grein": "Íslenska", "rými": "Mýri", "kennari": "ÞA"}, "11:25-12:25": {"grein": "NASA", "rými": "Hádegismóar", "kennari": "RP"}, "13:00-14:00": {"grein": "Stærðfræði", "rými": "Stilla", "kennari": "HH"}}}}, "teacher_load": {"ÞA": 15, "FS": 15, "IK": 16, "HH": 6, "RO": 11, "JK": 13, "ÁTG": 15, "AG": 15, "KL": 18, "RP": 17}}};</script>
+<script>
+// Data injected above
+const DAYS = ['Mánudagur','Þriðjudagur','Miðvikudagur','Fimmtudagur','Föstudagur'];
+const SLOTS = ['9:10-10:10','10:25-11:25','11:25-12:25','13:00-14:00','14:00-15:00'];
+const SLOT_SHORT = ['T1','T2','T3','T4','T5'];
+const GROUPS = ['8.1','8.2','8.3','9.1','9.2','9.3','10.1','10.2','10.3'];
+const TEACHERS = ['ÞA','FS','IK','HH','RO','JK','ÁTG','AG','KL','RP'];
+
+let currentVersion = 'v1';
+let currentView = 'group';
+let currentFilter = GROUPS[0];
+let searchTerm = '';
+
+function getVersionData() { return window._sData[currentVersion]; }
+
+function renderVersionTabs() {
+  const tabs = document.getElementById('versionTabs');
+  tabs.innerHTML = '';
+  const vs = window._sData;
+  Object.keys(vs).forEach(vk => {
+    const btn = document.createElement('button');
+    btn.className = 'vtab' + (vk===currentVersion?' active':'');
+    btn.textContent = vs[vk].version.replace('Útgáfa ','V');
+    btn.onclick = () => { currentVersion=vk; render(); renderVersionTabs(); };
+    tabs.appendChild(btn);
+  });
+}
+
+function renderNote() {
+  document.getElementById('versionNote').textContent = getVersionData().note;
+}
+
+function renderLoadBar() {
+  const load = getVersionData().teacher_load;
+  const bar = document.getElementById('loadBar');
+  bar.innerHTML = '<span style="font-size:0.72rem;font-weight:700;color:var(--muted);margin-right:4px">Kennaraálag:</span>';
+  Object.entries(load).forEach(([name,hrs]) => {
+    if(hrs===0) return;
+    const over = hrs>15;
+    bar.innerHTML += `<div class="load-item">
+      <span class="load-name">${name}</span>
+      <div class="load-track"><div class="load-fill${over?' over':''}" style="width:${Math.min(100,hrs/20*100)}%"></div></div>
+      <span class="load-num${over?' ' :''}" style="${over?'color:#c0392b;font-weight:700':''}">${hrs}</span>
+    </div>`;
+  });
+}
+
+function renderFilterSelect() {
+  const sel = document.getElementById('filterSelect');
+  const lbl = document.getElementById('filterLabel');
+  sel.innerHTML = '';
+  if(currentView==='group') {
+    lbl.textContent = 'Hópur:';
+    GROUPS.forEach(g => {
+      const o=document.createElement('option');
+      o.value=g; o.textContent=g;
+      if(g===currentFilter) o.selected=true;
+      sel.appendChild(o);
+    });
+  } else if(currentView==='teacher') {
+    lbl.textContent = 'Kennari:';
+    const load = getVersionData().teacher_load;
+    TEACHERS.filter(t=>load[t]>0).forEach(t => {
+      const o=document.createElement('option');
+      o.value=t; o.textContent=t+' ('+load[t]+'t)';
+      if(t===currentFilter) o.selected=true;
+      sel.appendChild(o);
+    });
+  } else {
+    lbl.textContent = 'Rými:';
+    const rooms = getRooms();
+    rooms.forEach(r => {
+      const o=document.createElement('option');
+      o.value=r; o.textContent=r;
+      if(r===currentFilter) o.selected=true;
+      sel.appendChild(o);
+    });
+  }
+}
+
+function getRooms() {
+  const sched = getVersionData().schedule;
+  const rooms = new Set();
+  Object.values(sched).forEach(days => Object.values(days).forEach(slots => Object.values(slots).forEach(info => { if(info.rými) rooms.add(info.rými); })));
+  return Array.from(rooms).sort();
+}
+
+function cellClass(grein) {
+  const cls = grein ? `cell has-class s-${grein}` : 'cell';
+  return cls;
+}
+
+function matchSearch(info) {
+  if(!searchTerm) return true;
+  const q = searchTerm.toLowerCase();
+  return (info.grein||'').toLowerCase().includes(q) ||
+         (info.kennari||'').toLowerCase().includes(q) ||
+         (info.rými||'').toLowerCase().includes(q);
+}
+
+function renderGroupView() {
+  const sched = getVersionData().schedule[currentFilter];
+  if(!sched) return '<p>Enginn hópur valinn.</p>';
+
+  let html = '<div class="grid-view"><table class="sched-table"><thead><tr><th class="time-col">Tími</th>';
+  DAYS.forEach(d => html += `<th>${d.substring(0,3)}</th>`);
+  html += '</tr></thead><tbody>';
+
+  SLOTS.forEach((sl,si) => {
+    html += `<tr><td><div class="time-cell"><div class="time-slot">${sl.split('-')[0]}</div><div class="time-label">${sl.split('-')[1]}</div></div></td>`;
+    DAYS.forEach(d => {
+      const info = sched[d]?.[sl];
+      if(info && matchSearch(info)) {
+        const sc = cellClass(info.grein);
+        html += `<td><div class="${sc}">
+          <div class="cell-subject st-${info.grein}">${info.grein}</div>
+          <div class="cell-meta">${info.kennari||'—'}</div>
+          <div class="cell-room">${info.rými||''}</div>
+        </div></td>`;
+      } else if(info) {
+        html += `<td><div class="cell" style="opacity:0.2"><div class="cell-subject">${info.grein}</div></div></td>`;
+      } else {
+        html += '<td><div class="cell"></div></td>';
+      }
+    });
+    html += '</tr>';
+  });
+  html += '</tbody></table></div>';
+  return html;
+}
+
+function renderTeacherView() {
+  const sched = getVersionData().schedule;
+  const teacher = currentFilter;
+  const byDay = {};
+  DAYS.forEach(d => byDay[d]=[]);
+  GROUPS.forEach(g => {
+    DAYS.forEach(d => {
+      SLOTS.forEach(sl => {
+        const info = sched[g]?.[d]?.[sl];
+        if(info && info.kennari===teacher && matchSearch(info)) {
+          byDay[d].push({sl, grein:info.grein, rymi:info.rými, group:g});
+        }
+      });
+    });
+  });
+
+  let html = '<div style="max-width:600px">';
+  DAYS.forEach(d => {
+    if(!byDay[d].length) return;
+    html += `<div class="teacher-day"><div class="teacher-day-name">${d}</div>`;
+    byDay[d].forEach(item => {
+      html += `<div class="teacher-slot">
+        <span class="ts-time">${item.sl.split('-')[0]}</span>
+        <span class="ts-info"><span class="ts-subject st-${item.grein}">${item.grein}</span> — <span class="ts-group">${item.group}</span></span>
+        <span style="font-size:0.68rem;color:var(--muted)">${item.rymi}</span>
+      </div>`;
+    });
+    html += '</div>';
+  });
+  html += '</div>';
+  return html;
+}
+
+function renderRoomView() {
+  const sched = getVersionData().schedule;
+  const room = currentFilter;
+  const byDay = {};
+  DAYS.forEach(d => byDay[d]=[]);
+  GROUPS.forEach(g => {
+    DAYS.forEach(d => {
+      SLOTS.forEach(sl => {
+        const info = sched[g]?.[d]?.[sl];
+        if(info && info.rými===room && matchSearch(info)) {
+          byDay[d].push({sl, grein:info.grein, kennari:info.kennari||'—', group:g});
+        }
+      });
+    });
+  });
+
+  let html = '<div style="max-width:500px">';
+  DAYS.forEach(d => {
+    if(!byDay[d].length) return;
+    html += `<div class="room-day"><div class="room-day-name">${d}</div>`;
+    byDay[d].forEach(item => {
+      html += `<div class="room-slot">
+        <span class="rs-time">${item.sl.split('-')[0]}</span>
+        <span class="st-${item.grein}" style="font-weight:600;font-size:0.72rem">${item.grein}</span>
+        <span style="font-size:0.7rem;color:var(--muted)"> · ${item.group} · ${item.kennari}</span>
+      </div>`;
+    });
+    html += '</div>';
+  });
+  html += '</div>';
+  return html;
+}
+
+function render() {
+  renderNote();
+  renderLoadBar();
+  renderFilterSelect();
+  const mc = document.getElementById('mainContent');
+  if(currentView==='group') mc.innerHTML = renderGroupView();
+  else if(currentView==='teacher') mc.innerHTML = renderTeacherView();
+  else mc.innerHTML = renderRoomView();
+}
+
+// Events
+document.getElementById('viewSelect').addEventListener('change', function() {
+  currentView = this.value;
+  if(currentView==='group') currentFilter=GROUPS[0];
+  else if(currentView==='teacher') {
+    const load = getVersionData().teacher_load;
+    currentFilter = TEACHERS.find(t=>load[t]>0)||TEACHERS[0];
+  } else {
+    currentFilter = getRooms()[0]||'Mýri';
+  }
+  renderFilterSelect();
+  render();
+});
+
+document.getElementById('filterSelect').addEventListener('change', function() {
+  currentFilter = this.value;
+  render();
+});
+
+document.getElementById('searchBox').addEventListener('input', function() {
+  searchTerm = this.value;
+  render();
+});
+
+// Init
+renderVersionTabs();
+render();
+</script>
+</body>
+</html>
